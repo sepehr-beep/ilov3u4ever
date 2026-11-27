@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>موزه‌ی کوچک ما</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2b2230;color:#f4ead8;font-family:Tahoma,sans-serif}
+  canvas{display:block;touch-action:none}
+  header,footer{position:fixed;left:0;right:0;text-align:center;padding:16px}
+  header{top:0} footer{bottom:0}
+  button{font:inherit;background:#f4ead8;color:#2b2230;border:0;border-radius:20px;padding:10px 20px;margin:0 6px}
+</style>
+</head>
+<body>
+<header><div id="title"></div><small id="status"></small></header>
+<footer><button id="prev">قبلی</button><button id="next">بعدی</button></footer>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ====== عکس‌ها: بعداً اینجا عکس‌های خودت رو بذار ======
+// مثلاً { id:'trip', title:'سفرمون', src:'images/trip.jpg' }
+// id هر عکس باید یکتا باشه و بعداً عوض نشه
+const PUZZLES = [
+  { id:'wave',  title:'موج بزرگ کاناگاوا', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Tsunami_by_hokusai_19th_century.jpg/960px-Tsunami_by_hokusai_19th_century.jpg' },
+  { id:'stars', title:'شب پرستاره', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg/960px-Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg' },
+  { id:'pearl', title:'دختری با گوشواره‌ی مروارید', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/1665_Girl_with_a_Pearl_Earring.jpg/960px-1665_Girl_with_a_Pearl_Earring.jpg' },
+];
+const N = 3;               // تعداد قطعه در هر ضلع
+const KEY = 'museum-v1';
+
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
+
+function shuffled() {
+  const a = [...Array(N*N).keys()];
+  do {
+    for (let i = a.length-1; i > 0; i--) {
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i],a[j]] = [a[j],a[i]];
+    }
+  } while (a.every((v,i) => v === i));
+  return a;                // a[خانه] = شماره‌ی قطعه
+}
+const valid = a => Array.isArray(a) && a.length === N*N && [...Array(N*N).keys()].every(i => a.includes(i));
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff, 1.8));
+const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+sun.position.set(2,3,5); scene.add(sun);
+
+const group = new THREE.Group(); scene.add(group);
+let index = 0, order, tiles = [], selected = null, W = 4, H = 4, token = 0;
+const $ = id => document.getElementById(id);
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth/innerHeight;
+  const t = Math.tan(THREE.MathUtils.degToRad(20));
+  camera.position.z = Math.max((H+0.6)/2/t/0.7, (W+0.6)/2/t/camera.aspect/0.9);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+const slot = i => new THREE.Vector3(
+  (i%N + 0.5)*W/N - W/2,
+  H/2 - (Math.floor(i/N) + 0.5)*H/N, 0);
+
+const isSolved = () => order.every((v,i) => v === i);
+
+function status() {
+  $('status').textContent = isSolved() ? 'کامل شد ✨' : 'دو قطعه رو لمس کن تا جاشون عوض شه';
+}
+
+// اگه عکس باز نشد، یه طرح رنگی جایگزین می‌شه
+function fallback() {
+  const c = document.createElement('canvas'); c.width = c.height = 600;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0,0,600,600);
+  gr.addColorStop(0,'#f6b26b'); gr.addColorStop(0.5,'#c2527a'); gr.addColorStop(1,'#35477d');
+  g.fillStyle = gr; g.fillRect(0,0,600,600);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(210,220,110,0,7); g.fill();
+  return new THREE.CanvasTexture(c);
+}
+
+function show(i) {
+  index = (i + PUZZLES.length) % PUZZLES.length;
+  const p = PUZZLES[index], mine = ++token;
+  selected = null; tiles = []; group.clear();
+  $('title').textContent = p.title;
+  $('status').textContent = 'در حال بارگذاری...';
+
+  const build = (tex, failed) => {
+    if (mine !== token) return;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const ratio = tex.image.width / tex.image.height;
+    W = ratio >= 1 ? 4 : 4*ratio;
+    H = ratio >= 1 ? 4/ratio : 4;
+
+    order = valid(saved[p.id]) ? saved[p.id] : shuffled();
+    saved[p.id] = order; save();
+
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(W+0.35, H+0.35, 0.15),
+      new THREE.MeshStandardMaterial({ color:0xb8923e, metalness:0.4, roughness:0.45 }));
+    frame.position.z = -0.18; group.add(frame);
+
+    order.forEach((piece, at) => {
+      const geo = new THREE.BoxGeometry(W/N - 0.015, H/N - 0.015, 0.18);
+      const uv = geo.attributes.uv;
+      const col = piece%N, row = Math.floor(piece/N);
+      for (let k = 16; k < 20; k++)   // وجه جلویی مکعب
+        uv.setXY(k, (col + uv.getX(k))/N, (N-1-row + uv.getY(k))/N);
+      const side = new THREE.MeshStandardMaterial({ color:0x6b5535 });
+      const front = new THREE.MeshBasicMaterial({ map:tex });
+      const m = new THREE.Mesh(geo, [side,side,side,side,front,side]);
+      m.position.copy(slot(at));
+      m.userData = { piece, target: slot(at) };
+      tiles[at] = m; group.add(m);
+    });
+    resize(); status();
+    if (failed) $('status').textContent += ' (عکس باز نشد، طرح جایگزین)';
+  };
+
+  new THREE.TextureLoader().load(p.src, t => build(t,false), undefined, () => build(fallback(),true));
+}
+
+const ray = new THREE.Raycaster();
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (!tiles.length || isSolved()) return;
+  ray.setFromCamera({ x: e.clientX/innerWidth*2-1, y: -e.clientY/innerHeight*2+1 }, camera);
+  const hit = ray.intersectObjects(tiles)[0];
+  if (!hit) return;
+  const b = tiles.indexOf(hit.object);
+  if (selected === null) { selected = b; return; }
+  const a = selected; selected = null;
+  if (a === b) return;
+  [order[a],order[b]] = [order[b],order[a]];
+  [tiles[a],tiles[b]] = [tiles[b],tiles[a]];
+  tiles[a].userData.target = slot(a);
+  tiles[b].userData.target = slot(b);
+  saved[PUZZLES[index].id] = order; save(); status();
+});
+
+$('prev').onclick = () => show(index-1);
+$('next').onclick = () => show(index+1);
+
+renderer.setAnimationLoop(() => {
+  tiles.forEach((m,i) => {
+    const t = m.userData.target;
+    m.position.x += (t.x - m.position.x)*0.18;
+    m.position.y += (t.y - m.position.y)*0.18;
+    m.position.z += ((i === selected ? 0.35 : 0) - m.position.z)*0.2;
+  });
+  renderer.render(scene, camera);
+});
+
+resize(); show(0);
+</script>
+</body>
+</html>
