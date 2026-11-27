@@ -10,11 +10,15 @@
   #hud{position:fixed;top:12px;left:16px;right:16px;text-align:center;pointer-events:none;text-shadow:0 2px 4px #000}
   #back{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);font:inherit;background:#fff4dc;color:#241b35;border:0;border-radius:24px;padding:12px 28px;display:none}
   #say{position:fixed;left:24px;right:24px;bottom:90px;margin:auto;max-width:360px;background:#fff;color:#4a2a4f;border-radius:22px;padding:16px;text-align:center;font-size:18px;display:none;pointer-events:none}
+  #actions{position:fixed;left:0;right:0;bottom:24px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px}
+  #actions button{font:inherit;background:#fff4dc;color:#241b35;border:0;border-radius:24px;padding:12px 20px}
+  #say{bottom:150px}
 </style>
 </head>
 <body>
 <div id="hud">Tap the floor to walk, tap a painting to solve it</div>
-<button id="back">Back to the museum</button>
+<div id="actions"></div>
+
 <div id="say"></div>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -210,7 +214,7 @@ function chibi({ skin, hair, top, bottom, shoes, dress }) {
   return { root, body, head, legs, arms, eyes, happy, mouth };
 }
 
-// partner: non-binary, mullet
+// Tina: non-binary, mullet
 const player = chibi({ skin:0xf6cdb0, hair:0x5a3354, top:0x2fc4b2, bottom:0x2b2340, shoes:0xfff4dc });
 for (let i = -3; i <= 3; i++) {       // choppy bangs and top
   const a = ball(0.13, 0x5a3354, i*0.12, 0.38-Math.abs(i)*0.025, 0.48-Math.abs(i)*0.035, player.head, 0.7, 1.35, 0.6);
@@ -227,10 +231,11 @@ for (const s of [-1,1]) {
 }
 mesh(new THREE.TorusGeometry(0.17,0.022,8,24), 0xffd65a, 0, 0.98, 0.06, player.body).rotation.x = 1.25;
 mesh(new THREE.CylinderGeometry(0.26,0.26,0.09,20), 0xffd65a, 0, 0.58, 0, player.body);  // belt
+player.root.traverse(o => o.userData.tina = true);
 const hero = player.root; hero.position.set(0,0,12); hero.rotation.y = Math.PI; scene.add(hero);
 const body = player.body, legs = player.legs;
 
-// her: shorter, loose hair, big glasses
+// Sarah: shorter, loose hair, big glasses
 const her = chibi({ skin:0xf9d3b8, hair:0x3a2420, top:0xff8fab, bottom:0xff8fab, shoes:0x7a3b52, dress:true });
 for (let i = -3; i <= 3; i++)
   capsule(0.13, 0.85, 0x3a2420, i*0.13, -0.5, -0.42+Math.abs(i)*0.035, her.head);
@@ -240,51 +245,190 @@ for (const s of [-1,1]) {
   mesh(new THREE.TorusGeometry(0.17,0.025,10,32), 0x241b35, s*0.21, -0.05, 0.66, her.head);
 }
 mesh(box(0.08,0.025,0.025), 0x241b35, 0, -0.03, 0.66, her.head);
-her.root.position.set(8, 0, 14); her.root.rotation.y = Math.atan2(-8,-6); her.root.scale.setScalar(0.85);
+her.root.position.set(8, 0, 14); her.root.rotation.y = Math.atan2(-8,-6); her.root.scale.setScalar(0.93);
 scene.add(her.root);
 her.root.traverse(o => o.userData.her = true);
 mesh(new THREE.CylinderGeometry(1,1,0.04,32), 0xffc2d1, 8, 0.03, 14);
-const herFront = new THREE.Vector3(Math.sin(her.root.rotation.y), 0, Math.cos(her.root.rotation.y));
+for (const c of [player, her]) {
+  c.root.traverse(o => { if (o.isMesh) o.receiveShadow = false; });
+  c.head.traverse(o => { if (o.isMesh) { const col = o.material.color; o.material = new THREE.MeshLambertMaterial({ color:col.clone().multiplyScalar(0.4), emissive:col.clone().multiplyScalar(0.55) }); o.castShadow = false; } });
+}
+// Sarah's extra expressions
+const heartShape = new THREE.Shape();
+heartShape.moveTo(0,-0.12);
+heartShape.bezierCurveTo(-0.2,0.02,-0.1,0.18,0,0.06);
+heartShape.bezierCurveTo(0.1,0.18,0.2,0.02,0,-0.12);
+const hearts = new THREE.Group(); hearts.visible = false; her.head.add(hearts);
+for (const s of [-1,1]) {
+  const h = new THREE.Mesh(new THREE.ShapeGeometry(heartShape), new THREE.MeshBasicMaterial({ color:0xff2f6d }));
+  h.position.set(s*0.21,-0.05,0.64); hearts.add(h);
+}
+const laugh = new THREE.Mesh(new THREE.CircleGeometry(0.11,20,Math.PI,Math.PI), new THREE.MeshBasicMaterial({ color:0x9c3f55 }));
+laugh.position.set(0,-0.17,0.62); laugh.visible = false; her.head.add(laugh);
+
+const tinaHearts = hearts.clone(); tinaHearts.visible = false; player.head.add(tinaHearts);
+function tinaLove(on) { tinaHearts.visible = on; player.eyes.visible = !on; }
+
+// ====== Viewing benches ======
+const benches = [...[10, 3, -4].flatMap(z => [[-7,z,-Math.PI/2], [7,z,Math.PI/2]]),
+  [-5,-13,Math.PI], [5,-13,Math.PI]].map(([x,z,ry], i) => {
+  const g = new THREE.Group(); g.position.set(x,0,z); g.rotation.y = ry; scene.add(g);
+  mesh(box(2.8,0.16,0.7), 0x8a5a3b, 0, 0.37, 0, g);
+  for (const s of [-1,1]) mesh(box(0.16,0.3,0.6), 0x4a2f22, s*1.2, 0.15, 0, g);
+  g.traverse(o => o.userData.bench = i);
+  return { g, ry, front:new THREE.Vector3(Math.sin(ry),0,Math.cos(ry)), side:new THREE.Vector3(Math.cos(ry),0,-Math.sin(ry)) };
+});
 
 const marker = mesh(new THREE.TorusGeometry(0.3,0.05,8,24), 0xfff4dc);
 marker.rotation.x = Math.PI/2; marker.visible = false;
 
-// ====== کنترل ======
-let target = null, going = null, active = null, selected = null, yaw = 0, down = null;
-const hud = document.getElementById('hud'), back = document.getElementById('back'), say = document.getElementById('say');
-let visiting = false, goingHer = false, line = 0;
-function greet() { say.textContent = LOVE[line++ % LOVE.length] + ' 💗'; say.style.display = 'block'; }
-function smile(on) { her.happy.visible = on; her.eyes.visible = !on; }
+// ====== Controls and story ======
+const $ = id => document.getElementById(id);
+const hud = $('hud'), say = $('say'), actions = $('actions');
 const ray = new THREE.Raycaster(), el = renderer.domElement;
+const V = () => new THREE.Vector3();
+let mode = 'walk';                  // walk | puzzle | talk | sit
+let target = null, arrive = null, active = null, selected = null, yaw = 0, pitch = 0.35, down = null;
+let together = !!saved.together, picking = false, seat = null, confession = false, herSeated = false, hands = false, eyeTimer = 0;
+let line = 0, mood = -1, sayTimer = 0;
+const talkFront = V();
+
+function buttons(...list) {
+  actions.replaceChildren(...list.map(([text, fn]) => {
+    const b = document.createElement('button'); b.textContent = text; b.onclick = fn; return b;
+  }));
+}
+function speak(text, seconds) {
+  clearTimeout(sayTimer);
+  say.textContent = 'Sarah: ' + text; say.style.display = 'block';
+  if (seconds) sayTimer = setTimeout(() => say.style.display = 'none', seconds*1000);
+}
+// 0 happy eyes + wave, 1 big laugh, 2 heart eyes, 3 shy and cute
+function express(m) {
+  mood = m;
+  her.eyes.visible = m < 0;
+  her.happy.visible = m === 0 || m === 1 || m === 3;
+  hearts.visible = m === 2;
+  laugh.visible = m === 1 || m === 2;
+  her.mouth.visible = !laugh.visible;
+}
+function chat() { express((mood+1) % 4); speak(LOVE[line++ % LOVE.length] + ' 💗'); }
+const allDone = () => paintings.every(a => solved(a.order));
+
+function walkMode(message) {
+  mode = 'walk'; clearTimeout(eyeTimer); tinaLove(false); herSeated = false; hands = false; active = null; selected = null; seat = null; hero.visible = true;
+  express(-1); buttons(); say.style.display = 'none';
+  hud.textContent = message || (together ? 'Tap the floor, a painting or a bench' : 'Tap the floor, a painting, a bench or Sarah');
+}
+function talk() {
+  mode = 'talk'; target = null; marker.visible = false; mood = -1;
+  talkFront.copy(hero.position).sub(her.root.position).setY(0);
+  if (talkFront.lengthSq() < 0.01) talkFront.set(0,0,-1);
+  talkFront.normalize();
+  her.root.rotation.y = Math.atan2(talkFront.x, talkFront.z);
+  hero.visible = false; hud.textContent = 'Tap to hear more';
+  chat();
+  const list = [];
+  if (allDone() && !together) list.push(['Shall we sit together?', () => {
+    express(2); picking = true;
+    speak('Yes! Pick a viewing bench for us 💗');
+    buttons(['Choose a bench', () => { walkMode('Tap a bench for you and Sarah'); }]);
+  }]);
+  list.push(['Back', () => walkMode()]);
+  buttons(...list);
+}
+
+function goTo(point, then) {
+  target = point.clone().setY(0);
+  target.x = THREE.MathUtils.clamp(target.x, -HW+0.6, HW-0.6);
+  target.z = THREE.MathUtils.clamp(target.z, -HD+0.6, HD-0.6);
+  arrive = then || null;
+  marker.position.set(target.x, 0.08, target.z); marker.visible = true;
+}
+function sit(i) {
+  const b = benches[i], two = picking || together;
+  mode = 'sit'; seat = b; herSeated = two; hands = false; yaw = 0; pitch = 0.35;
+  hero.position.copy(b.g.position).addScaledVector(b.side, two ? -0.72 : 0);
+  hero.rotation.y = b.ry;
+  if (two) {
+    her.root.position.copy(b.g.position).addScaledVector(b.side, 0.72).setY(0.04);
+    her.root.rotation.y = b.ry;
+  }
+  if (picking) { picking = false; confession = true; express(-1); say.style.display = 'none'; }
+  hud.textContent = 'Drag to look around';
+  if (two) buttons(); else buttons(['Stand up', stand]);
+}
+function stand() {
+  const b = seat, first = herSeated && confession;
+  hero.position.addScaledVector(b.front, 0.9);
+  if (herSeated) {
+    if (confession) { confession = false; together = true; saved.together = true; save(); }
+    her.root.position.addScaledVector(b.front, 0.9).setY(0);
+  }
+  walkMode();
+  if (first) speak('Wherever you go, I am coming too 💗', 4);
+}
+function love(tina) {
+  hands = true; clearTimeout(eyeTimer);
+  express(-1); tinaLove(false);
+  if (tina) {
+    tinaLove(true);
+    speak('You are the love of my life.', 2.5);
+    say.textContent = 'Tina: You are the love of my life.';
+  } else {
+    express(2);
+    speak('I love you.', 2.5);
+    buttons(['Stand up', stand]);
+  }
+  eyeTimer = setTimeout(() => { express(-1); tinaLove(false); }, 2500);
+}
 
 el.addEventListener('pointerdown', e => {
-  down = { x:e.clientX, y:e.clientY, last:e.clientX, drag:false };
+  down = { x:e.clientX, y:e.clientY, lx:e.clientX, ly:e.clientY, drag:false };
   el.setPointerCapture(e.pointerId);
 });
 el.addEventListener('pointermove', e => {
   if (!down) return;
   if (Math.hypot(e.clientX-down.x, e.clientY-down.y) > 10) down.drag = true;
-  if (down.drag && !active && !visiting) yaw -= (e.clientX-down.last)*0.006;   // چرخوندن دوربین
-  down.last = e.clientX;
+  if (down.drag && (mode === 'walk' || mode === 'sit')) {
+    yaw -= (e.clientX-down.lx)*0.006;
+    if (mode === 'sit') pitch = THREE.MathUtils.clamp(pitch + (e.clientY-down.ly)*0.004, 0, 1);
+  }
+  down.lx = e.clientX; down.ly = e.clientY;
 });
 el.addEventListener('pointercancel', () => down = null);
 el.addEventListener('pointerup', e => {
   const tap = down && !down.drag; down = null;
   if (!tap) return;
   ray.setFromCamera({ x:e.clientX/innerWidth*2-1, y:-e.clientY/innerHeight*2+1 }, camera);
-  if (active) return pick(ray.intersectObjects(active.tiles)[0]);
-  if (visiting) return greet();
-  const hit = ray.intersectObjects(scene.children, true).find(h => h.object.userData.art || h.object.userData.her || floors.includes(h.object));
+  if (mode === 'puzzle') return pick(ray.intersectObjects(active.tiles)[0]);
+  if (mode === 'talk') { if (!picking) chat(); return; }
+  const hit = ray.intersectObjects(scene.children, true).find(h => {
+    const u = h.object.userData;
+    return u.art || (u.her && (!together || mode === 'sit')) || (u.tina && mode === 'sit') || u.bench !== undefined || floors.includes(h.object);
+  });
   if (!hit) return;
-  const art = hit.object.userData.art;
-  going = art || null;
-  goingHer = !!hit.object.userData.her;
-  target = art ? art.g.position.clone().addScaledVector(art.normal, 1.5)
-    : goingHer ? her.root.position.clone().addScaledVector(herFront, 1.6) : hit.point.clone();
-  target.x = THREE.MathUtils.clamp(target.x, -HW+0.6, HW-0.6);
-  target.z = THREE.MathUtils.clamp(target.z, -HD+0.6, HD-0.6);
-  target.y = 0;
-  marker.position.set(target.x, 0.08, target.z); marker.visible = true;
+  const u = hit.object.userData;
+  if (mode === 'sit') {
+    if (herSeated) love(!!u.tina);                // Tina speaks for Tina; Sarah or the bench for Sarah
+    else if (u.her && !together) chat();
+    return;
+  }
+  if (u.art) goTo(u.art.g.position.clone().addScaledVector(u.art.normal, 1.5), () => {
+    mode = 'puzzle'; active = u.art; selected = null; hero.visible = false;
+    hero.rotation.y = Math.atan2(-active.normal.x, -active.normal.z);
+    say.style.display = 'none';
+    buttons(['Back to the museum', () => walkMode(allDone() ? 'All done! Go and talk to Sarah 💛' : '')]);
+    describe();
+  });
+  else if (u.bench !== undefined) {
+    const b = benches[u.bench];
+    goTo(b.g.position.clone().addScaledVector(b.front, 0.9), () => sit(u.bench));
+  } else if (u.her) {
+    const toMe = hero.position.clone().sub(her.root.position).setY(0);
+    if (toMe.lengthSq() < 0.01) toMe.set(0,0,-1);
+    goTo(her.root.position.clone().addScaledVector(toMe.normalize(), 1.3), talk);
+  } else goTo(hit.point);
 });
 
 function pick(hit) {
@@ -302,47 +446,85 @@ function pick(hit) {
 function describe() {
   hud.textContent = active.p.title + (solved(active.order) ? ' — Complete ✨' : ' — tap two pieces to swap');
 }
-function open(art) { active = art; selected = null; hero.visible = false; back.style.display = 'block'; describe(); }
-back.onclick = () => {
-  active = null; selected = null; visiting = false; smile(false);
-  hero.visible = true; back.style.display = 'none'; say.style.display = 'none';
-  const n = paintings.filter(a => solved(a.order)).length;
-  hud.textContent = n === paintings.length ? 'Every painting is complete 💛' : `${n} of ${paintings.length} paintings complete`;
-};
+if (together) her.root.position.set(1.45, 0, 12);
+walkMode();
 
-// ====== حلقه‌ی بازی ======
-const clock = new THREE.Clock(), look = new THREE.Vector3(0,1.5,0), want = new THREE.Vector3(), aim = new THREE.Vector3();
+// ====== Game loop ======
+const clock = new THREE.Clock(), look = new THREE.Vector3(0,1.5,0), want = V(), aim = V();
 camera.position.set(0,4,17);
+function turnTo(obj, dx, dz, dt) {
+  const d = Math.atan2(dx, dz) - obj.rotation.y;
+  obj.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt*12);
+}
+function pose(c, walking, sitting, t) {
+  c.legs.forEach((l,i) => l.rotation.x = sitting ? -1.5 : walking ? Math.sin(t*10 + i*Math.PI)*0.6 : 0);
+  c.body.position.y = walking ? Math.abs(Math.sin(t*10))*0.08 : Math.sin(t*2)*0.02;
+}
+function holdHands(on) {
+  player.arms.forEach((a,i) => { a.rotation.set(0, 0, (i ? 1 : -1)*0.3); a.scale.y = 1; });
+  if (!on) return;
+  scene.updateMatrixWorld(true);
+  const inner = (c, other) => c.arms[c.root.worldToLocal(other.root.position.clone()).x > 0 ? 1 : 0];
+  const pair = [[player, inner(player, her)], [her, inner(her, player)]];
+  const mid = V();
+  pair.forEach(([c,a]) => mid.add(a.getWorldPosition(V()).multiplyScalar(0.5)));
+  mid.y -= 0.28;
+  pair.forEach(([c,a]) => {
+    const to = c.body.worldToLocal(mid.clone()).sub(a.position);
+    a.scale.y = THREE.MathUtils.clamp(to.length()/0.36, 1, 2.1);
+    a.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0), to.normalize());
+  });
+}
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-  let walking = false;
-  if (target && !active && !visiting) {
+  let walking = false, herWalking = false;
+  if (target && mode === 'walk') {
     const d = target.clone().sub(hero.position), len = d.length(), step = 4*dt;
     if (len <= step) {
       hero.position.copy(target); target = null; marker.visible = false;
-      if (goingHer) {
-        goingHer = false; visiting = true; smile(true); hero.visible = false;
-        back.style.display = 'block'; hud.textContent = 'Tap again to hear more'; greet();
-      }
-      if (going) { hero.rotation.y = Math.atan2(-going.normal.x, -going.normal.z); open(going); going = null; }
+      const then = arrive; arrive = null; if (then) then();
     } else {
       walking = true;
       hero.position.addScaledVector(d, step/len);
-      const turn = Math.atan2(d.x, d.z) - hero.rotation.y;
-      hero.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt*12);
-      if (!down) {   // دوربین آروم پشت شخصیت می‌ره
+      turnTo(hero, d.x, d.z, dt);
+      if (!down) {
         const behind = Math.atan2(-d.x, -d.z) - yaw;
         yaw += Math.atan2(Math.sin(behind), Math.cos(behind)) * dt*0.8;
       }
     }
   }
-  legs.forEach((l,i) => l.rotation.x = walking ? Math.sin(t*10 + i*Math.PI)*0.6 : 0);
-  body.position.y = walking ? Math.abs(Math.sin(t*12))*0.1 : Math.sin(t*2)*0.025;
-  her.arms[1].rotation.z = visiting ? 2.5 + Math.sin(t*9)*0.35 : 0.3;
-  her.body.position.y = Math.sin(t*2)*0.02;
+  if (together && mode === 'walk') {          // Sarah walks beside Tina
+    const h = hero.rotation.y;
+    const spot = V().set(-Math.cos(h), 0, Math.sin(h)).multiplyScalar(1.45).add(hero.position);
+    if (Math.abs(spot.x) > HW-0.3 || Math.abs(spot.z) > HD-0.3)   // near a wall: use the other side
+      spot.multiplyScalar(-1).addScaledVector(hero.position, 2);
+    const d = spot.sub(her.root.position).setY(0), len = d.length();
+    if (len > 0.03) her.root.position.addScaledVector(d, Math.min(len, 6*dt)/len);
+    herWalking = walking || len > 0.15;
+    if (walking) turnTo(her.root, Math.sin(h), Math.cos(h), dt);
+    else if (len > 0.15) turnTo(her.root, d.x, d.z, dt);
+    else turnTo(her.root, Math.sin(h), Math.cos(h), dt);
+    her.root.position.y = 0;
+  }
+  const sitting = mode === 'sit';
+  pose(player, walking, sitting, t);
+  pose(her, herWalking, sitting && herSeated, t);
+
+  const wave = mode === 'talk' && mood === 0, cute = mode === 'talk' && mood === 3;
+  her.arms.forEach((a,i) => {                 // arms come down unless waving or posing
+    const s = i ? 1 : -1;
+    const z = cute ? s*0.1 : wave && i ? 2.5 + Math.sin(t*9)*0.35 : s*0.3;
+    a.rotation.z += (z - a.rotation.z)*0.2;
+    a.rotation.x += ((cute ? -2 : 0) - a.rotation.x)*0.2;
+    a.scale.y += ((cute ? 1.7 : 1) - a.scale.y)*0.2;
+  });
+  her.head.rotation.z = cute ? Math.sin(t*3)*0.18 : 0;
+  if (mood === 1) her.body.position.y = Math.abs(Math.sin(t*12))*0.07;   // giggle
+  hearts.children.forEach(h => h.scale.setScalar(1 + Math.sin(t*8)*0.12));
+  holdHands((mode === 'walk' && together && hero.position.distanceTo(her.root.position) < 2.1) || (sitting && hands));
   orbs.forEach((o,i) => o.position.y = o.userData.y + Math.sin(t+i)*0.3);
 
-  if (active) {
+  if (mode === 'puzzle') {
     const k = Math.tan(THREE.MathUtils.degToRad(27.5));
     const dist = Math.max((active.H+1.8)/2/k, (active.W+0.4)/2/k/camera.aspect);
     want.copy(active.g.position).addScaledVector(active.normal, dist);
@@ -351,18 +533,23 @@ renderer.setAnimationLoop(() => {
       m.position.lerp(m.userData.target, 0.18);
       m.position.z += ((i === selected ? 0.45 : 0.17) - m.position.z)*0.3;
     });
-  } else if (visiting) {
-    const dist = Math.max(4.2, 2/camera.aspect);
-    want.copy(her.root.position).addScaledVector(herFront, dist); want.y = 1.8;
+  } else if (mode === 'talk') {
+    want.copy(her.root.position).addScaledVector(talkFront, Math.max(4.2, 2/camera.aspect)); want.y = 1.8;
     aim.set(her.root.position.x, 1.0, her.root.position.z);
+  } else if (sitting) {                       // orbit around the bench
+    const a = seat.ry + Math.PI + yaw, p = seat.g.position;
+    want.set(p.x + Math.sin(a)*5, 1.8 + pitch*3, p.z + Math.cos(a)*5);
+    aim.set(p.x - Math.sin(a)*2, 1.6, p.z - Math.cos(a)*2);
   } else {
-    want.set(hero.position.x + Math.sin(yaw)*5, 4, hero.position.z + Math.cos(yaw)*5.5);
-    want.x = THREE.MathUtils.clamp(want.x, -HW+0.3, HW-0.3);   // دوربین داخل سالن بمونه
-    want.z = THREE.MathUtils.clamp(want.z, -HD+0.3, HD-0.3);
+    want.set(hero.position.x + Math.sin(yaw)*5.5, 4, hero.position.z + Math.cos(yaw)*5.5);
     aim.set(hero.position.x, 1.5, hero.position.z);
   }
-  const s = 1 - Math.pow(0.003, dt);
-  camera.position.lerp(want, s); look.lerp(aim, s); camera.lookAt(look);
+  if (mode !== 'puzzle') {                    // keep the camera inside the room
+    want.x = THREE.MathUtils.clamp(want.x, -HW+0.3, HW-0.3);
+    want.z = THREE.MathUtils.clamp(want.z, -HD+0.3, HD-0.3);
+  }
+  const k = 1 - Math.pow(0.003, dt);
+  camera.position.lerp(want, k); look.lerp(aim, k); camera.lookAt(look);
   renderer.render(scene, camera);
 });
 </script>
