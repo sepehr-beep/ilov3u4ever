@@ -1,42 +1,57 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>موزه‌ی کوچک ما</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Our Little Museum</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#2b2230;color:#f4ead8;font-family:Tahoma,sans-serif}
+  html,body{margin:0;height:100%;overflow:hidden;background:#241b35;color:#fff4dc;font-family:"Trebuchet MS",sans-serif;user-select:none;-webkit-user-select:none}
   canvas{display:block;touch-action:none}
-  header,footer{position:fixed;left:0;right:0;text-align:center;padding:16px}
-  header{top:0} footer{bottom:0}
-  button{font:inherit;background:#f4ead8;color:#2b2230;border:0;border-radius:20px;padding:10px 20px;margin:0 6px}
+  #hud{position:fixed;top:12px;left:16px;right:16px;text-align:center;pointer-events:none;text-shadow:0 2px 4px #000}
+  #back{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);font:inherit;background:#fff4dc;color:#241b35;border:0;border-radius:24px;padding:12px 28px;display:none}
+  #say{position:fixed;left:24px;right:24px;bottom:90px;margin:auto;max-width:360px;background:#fff;color:#4a2a4f;border-radius:22px;padding:16px;text-align:center;font-size:18px;display:none;pointer-events:none}
 </style>
 </head>
 <body>
-<header><div id="title"></div><small id="status"></small></header>
-<footer><button id="prev">قبلی</button><button id="next">بعدی</button></footer>
-
+<div id="hud">Tap the floor to walk, tap a painting to solve it</div>
+<button id="back">Back to the museum</button>
+<div id="say"></div>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
 </script>
 <script type="module">
 import * as THREE from 'three';
 
-// ====== عکس‌ها: بعداً اینجا عکس‌های خودت رو بذار ======
-// مثلاً { id:'trip', title:'سفرمون', src:'images/trip.jpg' }
-// id هر عکس باید یکتا باشه و بعداً عوض نشه
+// ====== Pictures (max 12). Keep each id unique and unchanged ======
 const PUZZLES = [
-  { id:'wave',  title:'موج بزرگ کاناگاوا', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Tsunami_by_hokusai_19th_century.jpg/960px-Tsunami_by_hokusai_19th_century.jpg' },
-  { id:'stars', title:'شب پرستاره', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg/960px-Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg' },
-  { id:'pearl', title:'دختری با گوشواره‌ی مروارید', src: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/1665_Girl_with_a_Pearl_Earring.jpg/960px-1665_Girl_with_a_Pearl_Earring.jpg' },
+  { id:'wave', title:'The Great Wave', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Tsunami_by_hokusai_19th_century.jpg/960px-Tsunami_by_hokusai_19th_century.jpg' },
+  { id:'stars', title:'The Starry Night', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg/960px-Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg' },
+  { id:'pearl', title:'Girl with a Pearl Earring', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/1665_Girl_with_a_Pearl_Earring.jpg/960px-1665_Girl_with_a_Pearl_Earring.jpg' },
+  { id:'kiss', title:'The Kiss', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg/960px-The_Kiss_-_Gustav_Klimt_-_Google_Cultural_Institute.jpg' },
+  { id:'sunrise', title:'Impression, Sunrise', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Claude_Monet,_Impression,_soleil_levant.jpg/960px-Claude_Monet,_Impression,_soleil_levant.jpg' },
+  { id:'sunflowers', title:'Sunflowers', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/Vincent_Willem_van_Gogh_127.jpg/960px-Vincent_Willem_van_Gogh_127.jpg' },
+  { id:'mona', title:'Mona Lisa', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg/960px-Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg' },
+  { id:'scream', title:'The Scream', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg/960px-Edvard_Munch,_1893,_The_Scream,_oil,_tempera_and_pastel_on_cardboard,_91_x_73_cm,_National_Gallery_of_Norway.jpg' },
+  { id:'wanderer', title:'Wanderer above the Sea of Fog', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/Caspar_David_Friedrich_-_Wanderer_above_the_Sea_of_Fog.jpg/960px-Caspar_David_Friedrich_-_Wanderer_above_the_Sea_of_Fog.jpg' },
+  { id:'watch', title:'The Night Watch', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/The_Night_Watch_-_HD.jpg/960px-The_Night_Watch_-_HD.jpg' },
+  { id:'bedroom', title:'The Bedroom', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/7/76/Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project.jpg/960px-Vincent_van_Gogh_-_De_slaapkamer_-_Google_Art_Project.jpg' },
+  { id:'cafe', title:'Café Terrace at Night', src:'https://upload.wikimedia.org/wikipedia/commons/thumb/2/21/Vincent_Willem_van_Gogh_-_Cafe_Terrace_at_Night_(Yorck).jpg/960px-Vincent_Willem_van_Gogh_-_Cafe_Terrace_at_Night_(Yorck).jpg' },
 ];
-const N = 3;               // تعداد قطعه در هر ضلع
+// ====== What her figure says ======
+const LOVE = [
+  'Every room is prettier when you walk into it.',
+  'You are my favorite work of art.',
+  'I would pick you in every lifetime.',
+  'Come here often? I hope you do. I miss you already.',
+  'All my puzzle pieces fit better with you.',
+];
+const N = 3;
 const KEY = 'museum-v1';
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} };
-
+const valid = a => Array.isArray(a) && a.length === N*N && [...Array(N*N).keys()].every(i => a.includes(i));
 function shuffled() {
   const a = [...Array(N*N).keys()];
   do {
@@ -45,43 +60,61 @@ function shuffled() {
       [a[i],a[j]] = [a[j],a[i]];
     }
   } while (a.every((v,i) => v === i));
-  return a;                // a[خانه] = شماره‌ی قطعه
+  return a;
 }
-const valid = a => Array.isArray(a) && a.length === N*N && [...Array(N*N).keys()].every(i => a.includes(i));
+const solved = o => o.every((v,i) => v === i);
 
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+const renderer = new THREE.WebGLRenderer({ antialias:true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
-scene.add(new THREE.AmbientLight(0xffffff, 1.8));
-const sun = new THREE.DirectionalLight(0xffffff, 1.2);
-sun.position.set(2,3,5); scene.add(sun);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x241b35);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
 
-const group = new THREE.Group(); scene.add(group);
-let index = 0, order, tiles = [], selected = null, W = 4, H = 4, token = 0;
-const $ = id => document.getElementById(id);
+scene.add(new THREE.HemisphereLight(0xfff1d6, 0x4a3568, 1.8));
+const sun = new THREE.DirectionalLight(0xffd9a0, 1.4);
+sun.position.set(5,12,6); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left:-14, right:14, top:14, bottom:-14 });
+scene.add(sun);
 
-function resize() {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth/innerHeight;
-  const t = Math.tan(THREE.MathUtils.degToRad(20));
-  camera.position.z = Math.max((H+0.6)/2/t/0.7, (W+0.6)/2/t/camera.aspect/0.9);
-  camera.updateProjectionMatrix();
+const toon = c => new THREE.MeshToonMaterial({ color:c });
+function mesh(geo, color, x=0, y=0, z=0, parent=scene) {
+  const m = new THREE.Mesh(geo, toon(color));
+  m.position.set(x,y,z); m.castShadow = m.receiveShadow = true;
+  parent.add(m); return m;
 }
-addEventListener('resize', resize);
+const box = (w,h,d) => new THREE.BoxGeometry(w,h,d);
 
-const slot = i => new THREE.Vector3(
-  (i%N + 0.5)*W/N - W/2,
-  H/2 - (Math.floor(i/N) + 0.5)*H/N, 0);
-
-const isSolved = () => order.every((v,i) => v === i);
-
-function status() {
-  $('status').textContent = isSolved() ? 'کامل شد ✨' : 'دو قطعه رو لمس کن تا جاشون عوض شه';
+// ====== سالن موزه ======
+const HW = 11, HD = 18;   // نصف عرض و نصف طول
+const floors = [];
+for (let x = -HW; x < HW; x += 2)
+  for (let z = -HD; z < HD; z += 2)
+    floors.push(mesh(box(2,0.2,2), ((x+z)/2)%2 ? 0xe8c9a0 : 0xd9a982, x+1, -0.1, z+1));
+for (const s of [-1,1]) {
+  mesh(box(0.4,7,HD*2), 0x7c5c9e, s*(HW+0.2), 3.5, 0);
+  mesh(box(HW*2,7,0.4), 0x6a4b8c, 0, 3.5, s*(HD+0.2));
+}
+mesh(box(3,0.04,HD*2-4), 0xb4485f, 0, 0.02, 0).castShadow = false;   // فرش
+for (const x of [-9.8, 9.8]) for (const z of [-16.5, 16.5]) {          // گلدان‌ها
+  mesh(new THREE.CylinderGeometry(0.45,0.3,0.8,8), 0xc9663f, x, 0.4, z);
+  mesh(new THREE.IcosahedronGeometry(0.8,0), 0x4f9d69, x, 1.4, z);
+}
+const orbs = [];
+for (let i = 0; i < 70; i++) {                                         // ذره‌های نور
+  const o = new THREE.Mesh(new THREE.SphereGeometry(0.04,6,6), new THREE.MeshBasicMaterial({ color:0xffe6a3 }));
+  o.position.set((Math.random()-0.5)*20, 1+Math.random()*4, (Math.random()-0.5)*34);
+  o.userData.y = o.position.y; orbs.push(o); scene.add(o);
 }
 
-// اگه عکس باز نشد، یه طرح رنگی جایگزین می‌شه
+// ====== تابلوها ======
+const SLOTS = [   // x, z, angle
+  ...[10, 3, -4, -11].flatMap(z => [[-HW, z, Math.PI/2], [HW, z, -Math.PI/2]]),
+  [-5, -HD, 0], [5, -HD, 0], [-5, HD, Math.PI], [5, HD, Math.PI],
+];
 function fallback() {
   const c = document.createElement('canvas'); c.width = c.height = 600;
   const g = c.getContext('2d'), gr = g.createLinearGradient(0,0,600,600);
@@ -90,79 +123,248 @@ function fallback() {
   g.fillStyle = '#fff'; g.beginPath(); g.arc(210,220,110,0,7); g.fill();
   return new THREE.CanvasTexture(c);
 }
-
-function show(i) {
-  index = (i + PUZZLES.length) % PUZZLES.length;
-  const p = PUZZLES[index], mine = ++token;
-  selected = null; tiles = []; group.clear();
-  $('title').textContent = p.title;
-  $('status').textContent = 'در حال بارگذاری...';
-
-  const build = (tex, failed) => {
-    if (mine !== token) return;
+const haloTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), r = g.createRadialGradient(64,64,0,64,64,64);
+  r.addColorStop(0,'rgba(255,236,160,1)'); r.addColorStop(0.35,'rgba(255,200,90,0.55)'); r.addColorStop(1,'rgba(255,180,60,0)');
+  g.fillStyle = r; g.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+})();
+const paintings = PUZZLES.slice(0, SLOTS.length).map((p, i) => {
+  const [x,z,ry] = SLOTS[i];
+  const g = new THREE.Group(); g.position.set(x,2.4,z); g.rotation.y = ry; scene.add(g);
+  const order = valid(saved[p.id]) ? saved[p.id] : shuffled();
+  saved[p.id] = order; save();
+  const art = { p, g, order, tiles:[], W:3, H:3, normal:new THREE.Vector3(Math.sin(ry),0,Math.cos(ry)) };
+  // lamp: dark when unsolved, glowing when solved
+  mesh(box(0.12,0.12,0.6), 0x2a2433, 0, 2.35, 0.3, g);
+  mesh(new THREE.CylinderGeometry(0.22,0.42,0.35,16), 0x2a2433, 0, 2.35, 0.65, g);
+  art.bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24,16,12), new THREE.MeshBasicMaterial({ color:0x4a4652 }));
+  art.bulb.position.set(0,2.15,0.65); g.add(art.bulb);
+  art.glow = new THREE.Group(); art.glow.visible = false; g.add(art.glow);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map:haloTex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending }));
+  halo.position.set(0,2.15,0.8); halo.scale.set(2.4,2.4,1); art.glow.add(halo);
+  const beam = new THREE.Mesh(new THREE.PlaneGeometry(3.8,3.8), new THREE.MeshBasicMaterial({ map:haloTex, transparent:true, opacity:0.55, depthWrite:false, blending:THREE.AdditiveBlending }));
+  beam.position.set(0,0.5,0.02); art.glow.add(beam);
+  const build = tex => {
     tex.colorSpace = THREE.SRGBColorSpace;
-    const ratio = tex.image.width / tex.image.height;
-    W = ratio >= 1 ? 4 : 4*ratio;
-    H = ratio >= 1 ? 4/ratio : 4;
-
-    order = valid(saved[p.id]) ? saved[p.id] : shuffled();
-    saved[p.id] = order; save();
-
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(W+0.35, H+0.35, 0.15),
-      new THREE.MeshStandardMaterial({ color:0xb8923e, metalness:0.4, roughness:0.45 }));
-    frame.position.z = -0.18; group.add(frame);
-
-    order.forEach((piece, at) => {
-      const geo = new THREE.BoxGeometry(W/N - 0.015, H/N - 0.015, 0.18);
-      const uv = geo.attributes.uv;
-      const col = piece%N, row = Math.floor(piece/N);
-      for (let k = 16; k < 20; k++)   // وجه جلویی مکعب
-        uv.setXY(k, (col + uv.getX(k))/N, (N-1-row + uv.getY(k))/N);
-      const side = new THREE.MeshStandardMaterial({ color:0x6b5535 });
-      const front = new THREE.MeshBasicMaterial({ map:tex });
-      const m = new THREE.Mesh(geo, [side,side,side,side,front,side]);
-      m.position.copy(slot(at));
-      m.userData = { piece, target: slot(at) };
-      tiles[at] = m; group.add(m);
+    const r = tex.image.width / tex.image.height;
+    const W = art.W = r >= 1 ? 3 : 3*r, H = art.H = r >= 1 ? 3/r : 3;
+    mesh(box(W+0.3, H+0.3, 0.12), 0xd4a642, 0, 0, 0.06, g).userData.art = art;
+    art.slot = k => new THREE.Vector3((k%N+0.5)*W/N - W/2, H/2 - (Math.floor(k/N)+0.5)*H/N, 0.17);
+    art.order.forEach((piece, at) => {
+      const geo = new THREE.PlaneGeometry(W/N-0.025, H/N-0.025), uv = geo.attributes.uv;
+      for (let k = 0; k < 4; k++)
+        uv.setXY(k, (piece%N + uv.getX(k))/N, (N-1-Math.floor(piece/N) + uv.getY(k))/N);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map:tex }));
+      m.position.copy(art.slot(at)); m.userData = { art, target:art.slot(at) };
+      art.tiles[at] = m; g.add(m);
     });
-    resize(); status();
-    if (failed) $('status').textContent += ' (عکس باز نشد، طرح جایگزین)';
+    light(art);
   };
-
-  new THREE.TextureLoader().load(p.src, t => build(t,false), undefined, () => build(fallback(),true));
+  new THREE.TextureLoader().load(p.src, build, undefined, () => build(fallback()));
+  return art;
+});
+function light(art) {
+  const on = solved(art.order);
+  art.glow.visible = on;
+  art.bulb.material.color.set(on ? 0xfff2a8 : 0x4a4652);
 }
 
-const ray = new THREE.Raycaster();
-renderer.domElement.addEventListener('pointerdown', e => {
-  if (!tiles.length || isSolved()) return;
-  ray.setFromCamera({ x: e.clientX/innerWidth*2-1, y: -e.clientY/innerHeight*2+1 }, camera);
-  const hit = ray.intersectObjects(tiles)[0];
+// ====== Chibi characters ======
+const ball = (r, color, x, y, z, parent, sx=1, sy=1, sz=1) => {
+  const m = mesh(new THREE.SphereGeometry(r,24,18), color, x,y,z, parent); m.scale.set(sx,sy,sz); return m;
+};
+const capsule = (r, len, color, x, y, z, parent) => mesh(new THREE.CapsuleGeometry(r,len,4,12), color, x,y,z, parent);
+function chibi({ skin, hair, top, bottom, shoes, dress }) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const legs = [-1,1].map(s => {
+    const leg = new THREE.Group(); leg.position.set(s*0.15, 0.55, 0); root.add(leg);
+    capsule(0.1, 0.25, dress ? skin : bottom, 0, -0.22, 0, leg);
+    if (!dress) mesh(new THREE.CylinderGeometry(0.11,0.18,0.26,16), bottom, 0, -0.32, 0, leg);  // flare
+    mesh(box(0.24,0.16,0.34), shoes, 0, -0.47, 0.05, leg);
+    return leg;
+  });
+  if (dress) mesh(new THREE.CylinderGeometry(0.2,0.45,0.55,24), top, 0, 0.7, 0, body);
+  else capsule(0.25, 0.2, top, 0, 0.75, 0, body);
+  const arms = [-1,1].map(s => {
+    const arm = new THREE.Group(); arm.position.set(s*0.28, 0.92, 0); arm.rotation.z = s*0.3; body.add(arm);
+    capsule(0.085, 0.2, top, 0, -0.14, 0, arm);
+    ball(0.095, skin, 0, -0.36, 0, arm);
+    return arm;
+  });
+  const head = new THREE.Group(); head.position.y = 1.55; body.add(head);
+  ball(0.62, skin, 0,0,0, head);
+  const eyes = new THREE.Group(), happy = new THREE.Group(); head.add(eyes, happy); happy.visible = false;
+  for (const s of [-1,1]) {
+    ball(0.085, 0x2b1d2e, s*0.21, -0.05, 0.575, eyes, 1, 1.3, 0.5);
+    ball(0.028, 0xffffff, s*0.21+0.03, 0.0, 0.625, eyes);
+    mesh(new THREE.TorusGeometry(0.09,0.025,8,20,Math.PI), 0x2b1d2e, s*0.21, -0.08, 0.6, happy);  // ^ ^
+    ball(0.075, 0xff9aa8, s*0.34, -0.2, 0.49, head, 1, 0.6, 0.35);
+  }
+  const mouth = mesh(new THREE.TorusGeometry(0.07,0.018,8,16,Math.PI), 0x9c3f55, 0, -0.2, 0.585, head);
+  mouth.rotation.z = Math.PI;
+  const cap = mesh(new THREE.SphereGeometry(0.66,32,16,0,Math.PI*2,0,Math.PI/2), hair, 0,0,0, head);
+  cap.rotation.x = -0.35;
+  mesh(new THREE.SphereGeometry(0.65,32,20,Math.PI,Math.PI,0,Math.PI*0.7), hair, 0,0,0, head);
+  return { root, body, head, legs, arms, eyes, happy, mouth };
+}
+
+// partner: non-binary, mullet
+const player = chibi({ skin:0xf6cdb0, hair:0x5a3354, top:0x2fc4b2, bottom:0x2b2340, shoes:0xfff4dc });
+for (let i = -3; i <= 3; i++) {       // choppy bangs and top
+  const a = ball(0.13, 0x5a3354, i*0.12, 0.38-Math.abs(i)*0.025, 0.48-Math.abs(i)*0.035, player.head, 0.7, 1.35, 0.6);
+  a.rotation.z = 0.5;
+  ball(0.2, 0x5a3354, i*0.1, 0.62-Math.abs(i)*0.04, -0.02, player.head, 0.8, 1, 1.2);
+}
+for (let i = -3; i <= 3; i++) {       // long back of the mullet
+  const lock = capsule(0.095, 0.45, i%2 ? 0x5a3354 : 0x8a4f7d, i*0.13, -0.58, -0.4+Math.abs(i)*0.04, player.head);
+  lock.rotation.z = i*0.14; lock.rotation.x = 0.35;
+}
+for (const s of [-1,1]) {
+  mesh(new THREE.TorusGeometry(0.07,0.018,8,16), 0xffd65a, s*0.61, -0.2, 0.08, player.head).rotation.y = Math.PI/2;
+  mesh(box(0.15,0.4,0.08), 0xff6f91, s*0.15, 0.78, 0.23, player.body);     // open jacket
+}
+mesh(new THREE.TorusGeometry(0.17,0.022,8,24), 0xffd65a, 0, 0.98, 0.06, player.body).rotation.x = 1.25;
+mesh(new THREE.CylinderGeometry(0.26,0.26,0.09,20), 0xffd65a, 0, 0.58, 0, player.body);  // belt
+const hero = player.root; hero.position.set(0,0,12); hero.rotation.y = Math.PI; scene.add(hero);
+const body = player.body, legs = player.legs;
+
+// her: shorter, loose hair, big glasses
+const her = chibi({ skin:0xf9d3b8, hair:0x3a2420, top:0xff8fab, bottom:0xff8fab, shoes:0x7a3b52, dress:true });
+for (let i = -3; i <= 3; i++)
+  capsule(0.13, 0.85, 0x3a2420, i*0.13, -0.5, -0.42+Math.abs(i)*0.035, her.head);
+for (const s of [-1,1]) {
+  capsule(0.11, 0.7, 0x3a2420, s*0.57, -0.35, 0.08, her.head);
+  ball(0.24, 0x3a2420, s*0.24, 0.45, 0.4, her.head, 1.35, 0.6, 0.7).rotation.z = -s*0.45;
+  mesh(new THREE.TorusGeometry(0.17,0.025,10,32), 0x241b35, s*0.21, -0.05, 0.66, her.head);
+}
+mesh(box(0.08,0.025,0.025), 0x241b35, 0, -0.03, 0.66, her.head);
+her.root.position.set(8, 0, 14); her.root.rotation.y = Math.atan2(-8,-6); her.root.scale.setScalar(0.85);
+scene.add(her.root);
+her.root.traverse(o => o.userData.her = true);
+mesh(new THREE.CylinderGeometry(1,1,0.04,32), 0xffc2d1, 8, 0.03, 14);
+const herFront = new THREE.Vector3(Math.sin(her.root.rotation.y), 0, Math.cos(her.root.rotation.y));
+
+const marker = mesh(new THREE.TorusGeometry(0.3,0.05,8,24), 0xfff4dc);
+marker.rotation.x = Math.PI/2; marker.visible = false;
+
+// ====== کنترل ======
+let target = null, going = null, active = null, selected = null, yaw = 0, down = null;
+const hud = document.getElementById('hud'), back = document.getElementById('back'), say = document.getElementById('say');
+let visiting = false, goingHer = false, line = 0;
+function greet() { say.textContent = LOVE[line++ % LOVE.length] + ' 💗'; say.style.display = 'block'; }
+function smile(on) { her.happy.visible = on; her.eyes.visible = !on; }
+const ray = new THREE.Raycaster(), el = renderer.domElement;
+
+el.addEventListener('pointerdown', e => {
+  down = { x:e.clientX, y:e.clientY, last:e.clientX, drag:false };
+  el.setPointerCapture(e.pointerId);
+});
+el.addEventListener('pointermove', e => {
+  if (!down) return;
+  if (Math.hypot(e.clientX-down.x, e.clientY-down.y) > 10) down.drag = true;
+  if (down.drag && !active && !visiting) yaw -= (e.clientX-down.last)*0.006;   // چرخوندن دوربین
+  down.last = e.clientX;
+});
+el.addEventListener('pointercancel', () => down = null);
+el.addEventListener('pointerup', e => {
+  const tap = down && !down.drag; down = null;
+  if (!tap) return;
+  ray.setFromCamera({ x:e.clientX/innerWidth*2-1, y:-e.clientY/innerHeight*2+1 }, camera);
+  if (active) return pick(ray.intersectObjects(active.tiles)[0]);
+  if (visiting) return greet();
+  const hit = ray.intersectObjects(scene.children, true).find(h => h.object.userData.art || h.object.userData.her || floors.includes(h.object));
   if (!hit) return;
-  const b = tiles.indexOf(hit.object);
+  const art = hit.object.userData.art;
+  going = art || null;
+  goingHer = !!hit.object.userData.her;
+  target = art ? art.g.position.clone().addScaledVector(art.normal, 1.5)
+    : goingHer ? her.root.position.clone().addScaledVector(herFront, 1.6) : hit.point.clone();
+  target.x = THREE.MathUtils.clamp(target.x, -HW+0.6, HW-0.6);
+  target.z = THREE.MathUtils.clamp(target.z, -HD+0.6, HD-0.6);
+  target.y = 0;
+  marker.position.set(target.x, 0.08, target.z); marker.visible = true;
+});
+
+function pick(hit) {
+  if (!hit || solved(active.order)) return;
+  const b = active.tiles.indexOf(hit.object);
   if (selected === null) { selected = b; return; }
-  const a = selected; selected = null;
+  const a = selected, { tiles, order } = active; selected = null;
   if (a === b) return;
   [order[a],order[b]] = [order[b],order[a]];
   [tiles[a],tiles[b]] = [tiles[b],tiles[a]];
-  tiles[a].userData.target = slot(a);
-  tiles[b].userData.target = slot(b);
-  saved[PUZZLES[index].id] = order; save(); status();
-});
+  tiles[a].userData.target = active.slot(a);
+  tiles[b].userData.target = active.slot(b);
+  save(); light(active); describe();
+}
+function describe() {
+  hud.textContent = active.p.title + (solved(active.order) ? ' — Complete ✨' : ' — tap two pieces to swap');
+}
+function open(art) { active = art; selected = null; hero.visible = false; back.style.display = 'block'; describe(); }
+back.onclick = () => {
+  active = null; selected = null; visiting = false; smile(false);
+  hero.visible = true; back.style.display = 'none'; say.style.display = 'none';
+  const n = paintings.filter(a => solved(a.order)).length;
+  hud.textContent = n === paintings.length ? 'Every painting is complete 💛' : `${n} of ${paintings.length} paintings complete`;
+};
 
-$('prev').onclick = () => show(index-1);
-$('next').onclick = () => show(index+1);
-
+// ====== حلقه‌ی بازی ======
+const clock = new THREE.Clock(), look = new THREE.Vector3(0,1.5,0), want = new THREE.Vector3(), aim = new THREE.Vector3();
+camera.position.set(0,4,17);
 renderer.setAnimationLoop(() => {
-  tiles.forEach((m,i) => {
-    const t = m.userData.target;
-    m.position.x += (t.x - m.position.x)*0.18;
-    m.position.y += (t.y - m.position.y)*0.18;
-    m.position.z += ((i === selected ? 0.35 : 0) - m.position.z)*0.2;
-  });
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  let walking = false;
+  if (target && !active && !visiting) {
+    const d = target.clone().sub(hero.position), len = d.length(), step = 4*dt;
+    if (len <= step) {
+      hero.position.copy(target); target = null; marker.visible = false;
+      if (goingHer) {
+        goingHer = false; visiting = true; smile(true); hero.visible = false;
+        back.style.display = 'block'; hud.textContent = 'Tap again to hear more'; greet();
+      }
+      if (going) { hero.rotation.y = Math.atan2(-going.normal.x, -going.normal.z); open(going); going = null; }
+    } else {
+      walking = true;
+      hero.position.addScaledVector(d, step/len);
+      const turn = Math.atan2(d.x, d.z) - hero.rotation.y;
+      hero.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt*12);
+      if (!down) {   // دوربین آروم پشت شخصیت می‌ره
+        const behind = Math.atan2(-d.x, -d.z) - yaw;
+        yaw += Math.atan2(Math.sin(behind), Math.cos(behind)) * dt*0.8;
+      }
+    }
+  }
+  legs.forEach((l,i) => l.rotation.x = walking ? Math.sin(t*10 + i*Math.PI)*0.6 : 0);
+  body.position.y = walking ? Math.abs(Math.sin(t*12))*0.1 : Math.sin(t*2)*0.025;
+  her.arms[1].rotation.z = visiting ? 2.5 + Math.sin(t*9)*0.35 : 0.3;
+  her.body.position.y = Math.sin(t*2)*0.02;
+  orbs.forEach((o,i) => o.position.y = o.userData.y + Math.sin(t+i)*0.3);
+
+  if (active) {
+    const k = Math.tan(THREE.MathUtils.degToRad(27.5));
+    const dist = Math.max((active.H+1.8)/2/k, (active.W+0.4)/2/k/camera.aspect);
+    want.copy(active.g.position).addScaledVector(active.normal, dist);
+    aim.copy(active.g.position);
+    active.tiles.forEach((m,i) => {
+      m.position.lerp(m.userData.target, 0.18);
+      m.position.z += ((i === selected ? 0.45 : 0.17) - m.position.z)*0.3;
+    });
+  } else if (visiting) {
+    const dist = Math.max(4.2, 2/camera.aspect);
+    want.copy(her.root.position).addScaledVector(herFront, dist); want.y = 1.8;
+    aim.set(her.root.position.x, 1.0, her.root.position.z);
+  } else {
+    want.set(hero.position.x + Math.sin(yaw)*5, 4, hero.position.z + Math.cos(yaw)*5.5);
+    want.x = THREE.MathUtils.clamp(want.x, -HW+0.3, HW-0.3);   // دوربین داخل سالن بمونه
+    want.z = THREE.MathUtils.clamp(want.z, -HD+0.3, HD-0.3);
+    aim.set(hero.position.x, 1.5, hero.position.z);
+  }
+  const s = 1 - Math.pow(0.003, dt);
+  camera.position.lerp(want, s); look.lerp(aim, s); camera.lookAt(look);
   renderer.render(scene, camera);
 });
-
-resize(); show(0);
 </script>
 </body>
 </html>
