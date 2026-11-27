@@ -28,18 +28,18 @@ import * as THREE from 'three';
 
 // ====== Pictures (max 12). Keep each id unique and unchanged ======
 const PUZZLES = [
-  { id:'van', title:'The Great Wave', src:'images/1.jpg' },
-  { id:'firstcouplepic', title:'The Starry Night', src:'images/2.jpg' },
-  { id:'bday', title:'Girl with a Pearl Earring', src:'images/3.jpg'},
-  { id:'isfahan', title:'The Kiss', src:'images/4.jpg'},
-  { id:'dorm', title:'Impression, Sunrise', src:'images/5.jpg'},
-  { id:'ganjeh', title:'Sunflowers', src:'images/6.jpg'},
-  { id:'mock', title:'Mona Lisa', src:'images/7.jpg'},
-  { id:'supermarket', title:'The Scream', src:'images/8.jpg'},
-  { id:'kara', title:'Wanderer above the Sea of Fog', src:'images/9.jpg'},
-  { id:'2bday', title:'The Night Watch', src:'images/10.jpg'},
-  { id:'graduate', title:'The Bedroom', src:'images/11.jpg' },
-  { id:'beach', title:'Café Terrace at Night', src:'images/12.jpg' },
+  { id:'van', title:'The time in Van', src:'images/1.jpg' },
+  { id:'firstcouplepic', title:'Medisa\'s Birthday', src:'images/2.jpg' },
+  { id:'bday', title:'Your First birthday together', src:'images/3.jpg'},
+  { id:'isfahan', title:'The Honeymoon', src:'images/4.jpg'},
+  { id:'dorm', title:'My birtday in dormitory', src:'images/5.jpg'},
+  { id:'ganjeh', title:'Hamedan your hometown', src:'images/6.jpg'},
+  { id:'mock', title:'TOEFL', src:'images/7.jpg'},
+  { id:'supermarket', title:'The day before new year', src:'images/8.jpg'},
+  { id:'kara', title:'The never reached trip', src:'images/9.jpg'},
+  { id:'2bday', title:'23', src:'images/10.jpg'},
+  { id:'graduate', title:'To achieve more with you', src:'images/11.jpg' },
+  { id:'beach', title:'The beach', src:'images/12.jpg' },
 ];
 // ====== What her figure says ======
 const LOVE = [
@@ -171,6 +171,10 @@ const paintings = PUZZLES.slice(0, SLOTS.length).map((p, i) => {
 });
 function light(art) {
   const on = solved(art.order);
+  if (on) {
+    const w = art.W / N, h = art.H / N;
+    art.tiles.forEach(m => m.scale.set(w / (w - 0.025), h / (h - 0.025), 1));
+  }
   art.glow.visible = on;
   art.bulb.material.color.set(on ? 0xfff2a8 : 0x4a4652);
 }
